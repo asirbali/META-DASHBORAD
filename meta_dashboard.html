@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Meta Ads Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #22263a;
+    --border: #2e3250;
+    --accent: #1877f2;
+    --accent2: #42b72a;
+    --accent3: #f5a623;
+    --accent4: #e1306c;
+    --text: #e8eaf6;
+    --text-muted: #8892b0;
+    --red: #ff4d4d;
+    --green: #23d160;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; font-size: 14px; }
+
+  /* NAV */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 32px; background: var(--surface);
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100;
+  }
+  .nav-logo { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+  .nav-logo svg { width: 28px; height: 28px; }
+  .nav-right { display: flex; align-items: center; gap: 16px; }
+  .badge-live { background: var(--red); color: #fff; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 1px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1 } 50% { opacity:.5 } }
+  .date-badge { background: var(--surface2); border: 1px solid var(--border); padding: 5px 14px; border-radius: 8px; font-size: 12px; color: var(--text-muted); }
+
+  /* LAYOUT */
+  .main { padding: 28px 32px; max-width: 1600px; margin: 0 auto; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-bottom: 32px; }
+  .kpi-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px 18px; position: relative; overflow: hidden;
+  }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); }
+  .kpi-card.green::before { background: var(--green); }
+  .kpi-card.orange::before { background: var(--accent3); }
+  .kpi-card.pink::before { background: var(--accent4); }
+  .kpi-card.teal::before { background: #00d4aa; }
+  .kpi-card.purple::before { background: #9b59b6; }
+  .kpi-card.yellow::before { background: #f1c40f; }
+  .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+  .kpi-value { font-size: 26px; font-weight: 700; line-height: 1; }
+  .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+  .kpi-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; margin-top: 4px; }
+  .kpi-delta.up { color: var(--green); }
+  .kpi-delta.down { color: var(--red); }
+
+  /* CHARTS GRID */
+  .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 32px; }
+  .chart-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 22px; box-shadow: var(--shadow);
+  }
+  .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .chart-title { font-size: 14px; font-weight: 600; }
+  .chart-legend { display: flex; gap: 14px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+  canvas { max-width: 100%; }
+
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 32px; }
+
+  /* CAMPAIGN TABLE */
+  .table-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; margin-bottom: 32px; box-shadow: var(--shadow);
+  }
+  .table-header { padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+  .table-header .chart-title { font-size: 15px; }
+  .filter-row { display: flex; gap: 10px; align-items: center; }
+  select, input { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 8px; font-size: 12px; outline: none; cursor: pointer; }
+  select:hover, input:hover { border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    padding: 12px 16px; text-align: left; font-size: 11px; font-weight: 600;
+    color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.7px;
+    background: var(--surface2); border-bottom: 1px solid var(--border); cursor: pointer;
+    white-space: nowrap;
+  }
+  thead th:hover { color: var(--text); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody td { padding: 13px 16px; font-size: 13px; white-space: nowrap; }
+  .status-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .status-active { background: rgba(35,209,96,0.15); color: var(--green); }
+  .status-paused { background: rgba(245,166,35,0.15); color: var(--accent3); }
+  .status-ended { background: rgba(255,77,77,0.15); color: var(--red); }
+  .campaign-name { font-weight: 600; color: var(--text); }
+  .adset-name { color: var(--text-muted); font-size: 12px; }
+  .bar-cell { display: flex; align-items: center; gap: 8px; }
+  .mini-bar { flex: 1; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; }
+  .mini-bar-fill { height: 100%; border-radius: 3px; background: var(--accent); }
+
+  /* BOTTOM CHARTS */
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 32px; }
+
+  /* FOOTER */
+  footer { text-align: center; color: var(--text-muted); font-size: 12px; padding: 24px 32px; border-top: 1px solid var(--border); }
+
+  /* TAB NAV */
+  .tab-nav { display: flex; gap: 4px; margin-bottom: 24px; background: var(--surface2); padding: 4px; border-radius: 10px; width: fit-content; }
+  .tab-btn { padding: 8px 20px; border-radius: 7px; border: none; background: transparent; color: var(--text-muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+  .tab-btn.active { background: var(--accent); color: #fff; }
+  .tab-btn:hover:not(.active) { background: var(--border); color: var(--text); }
+
+  .trend-up { color: var(--green); }
+  .trend-down { color: var(--red); }
+
+  @media (max-width: 1100px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .charts-row { grid-template-columns: 1fr 1fr; }
+    .bottom-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 700px) {
+    .main { padding: 16px; }
+    nav { padding: 12px 16px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <svg viewBox="0 0 28 28" fill="none">
+      <rect width="28" height="28" rx="6" fill="#1877f2"/>
+      <path d="M15.5 6H13c-3.3 0-5.4 2.1-5.4 5.4v2H5.5a.5.5 0 00-.5.5v3.4c0 .3.2.5.5.5H7.6V22h3.5v-4.2h2.3l.4-3.4h-2.7v-1.7c0-1 .5-1.6 1.7-1.6h1.7V6z" fill="#fff"/>
+    </svg>
+    Meta Ads Dashboard
+  </div>
+  <div class="nav-right">
+    <div class="date-badge" id="dateRangeBadge">Apr 13 – May 12, 2025 · 30 days</div>
+    <div class="badge-live">DEMO</div>
+  </div>
+</nav>
+
+<div class="main">
+
+  <!-- TABS -->
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+    <button class="tab-btn" onclick="switchTab('campaigns')">Campaigns</button>
+    <button class="tab-btn" onclick="switchTab('adsets')">Ad Sets</button>
+    <button class="tab-btn" onclick="switchTab('raw')">Raw JSON</button>
+  </div>
+
+  <!-- OVERVIEW TAB -->
+  <div id="tab-overview">
+    <div class="section-title">30-Day Account Summary</div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Spend & Impressions — Daily Trend</div>
+          <div class="chart-legend" id="trendLegend"></div>
+        </div>
+        <canvas id="trendChart" height="90"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Spend by Campaign</div>
+        </div>
+        <canvas id="spendDonut" height="180"></canvas>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">CTR by Ad Set</div></div>
+        <canvas id="ctrBar" height="160"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">CPC vs CPM Trend</div></div>
+        <canvas id="cpcCpmChart" height="160"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">Conversions by Campaign</div></div>
+        <canvas id="convChart" height="160"></canvas>
+      </div>
+    </div>
+
+    <div class="bottom-grid">
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">Frequency Over Time</div></div>
+        <canvas id="freqChart" height="120"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header"><div class="chart-title">Link Clicks vs Clicks (All)</div></div>
+        <canvas id="clicksChart" height="120"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAMPAIGNS TAB -->
+  <div id="tab-campaigns" style="display:none">
+    <div class="section-title">Campaign Performance Summary</div>
+    <div class="table-card">
+      <div class="table-header">
+        <div class="chart-title">All Campaigns · 30 Days</div>
+      </div>
+      <table id="campaignTable">
+        <thead>
+          <tr>
+            <th>Campaign</th><th>Objective</th><th>Status</th>
+            <th>Spend ($)</th><th>Impressions</th><th>Clicks</th>
+            <th>Link Clicks</th><th>CTR (%)</th><th>CPC ($)</th>
+            <th>CPM ($)</th><th>Frequency</th><th>Conversions</th><th>CPA ($)</th>
+          </tr>
+        </thead>
+        <tbody id="campaignTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- AD SETS TAB -->
+  <div id="tab-adsets" style="display:none">
+    <div class="section-title">Ad Set–Level Performance · 30 Days</div>
+    <div class="table-card">
+      <div class="table-header">
+        <div class="chart-title">All Ad Sets</div>
+        <div class="filter-row">
+          <select id="campaignFilter" onchange="renderAdsetTable()">
+            <option value="all">All Campaigns</option>
+          </select>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Campaign</th><th>Ad Set</th><th>Status</th>
+            <th>Spend ($)</th><th>Impressions</th><th>Clicks</th>
+            <th>Link Clicks</th><th>CTR (%)</th><th>CPC ($)</th>
+            <th>CPM ($)</th><th>Freq.</th><th>Conv.</th><th>CPA ($)</th>
+            <th>Spend Share</th>
+          </tr>
+        </thead>
+        <tbody id="adsetTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- RAW JSON TAB -->
+  <div id="tab-raw" style="display:none">
+    <div class="section-title">Raw Demo Data (JSON)</div>
+    <div class="chart-card" style="overflow:auto; max-height:700px">
+      <pre id="rawJson" style="font-size:12px; line-height:1.6; color:#a8b2d8; white-space:pre-wrap;"></pre>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Meta Ads Dashboard · Demo Mode · Data generated for 30 days across 4 campaigns &amp; 10 ad sets ·
+  Ready to connect to <strong>Meta Marketing API v20.0</strong>
+</footer>
+
+<script>
+// ─────────────────────────────────────────────
+// DEMO DATA GENERATION
+// ─────────────────────────────────────────────
+const CAMPAIGNS = [
+  { id: "c1", name: "Summer Sale 2025",      objective: "CONVERSIONS",     status: "ACTIVE",  budget: 8000 },
+  { id: "c2", name: "Brand Awareness Q2",    objective: "REACH",           status: "ACTIVE",  budget: 5000 },
+  { id: "c3", name: "Lead Gen – Newsletter", objective: "LEAD_GENERATION", status: "ACTIVE",  budget: 3500 },
+  { id: "c4", name: "Retargeting – Cart",    objective: "CONVERSIONS",     status: "PAUSED",  budget: 4000 },
+];
+
+const AD_SETS = [
+  { id: "a1", campaign_id: "c1", name: "Lookalike – Purchase 1%",    status: "ACTIVE",  base_ctr: 2.4,  base_cpc: 0.55, base_cpm: 13.2, base_freq: 2.1, base_conv_rate: 0.04 },
+  { id: "a2", campaign_id: "c1", name: "Interest – Fashion & Style",  status: "ACTIVE",  base_ctr: 1.8,  base_cpc: 0.72, base_cpm: 12.8, base_freq: 1.8, base_conv_rate: 0.025 },
+  { id: "a3", campaign_id: "c1", name: "Broad – Women 25-44",         status: "ACTIVE",  base_ctr: 1.3,  base_cpc: 0.90, base_cpm: 11.6, base_freq: 2.5, base_conv_rate: 0.018 },
+  { id: "a4", campaign_id: "c2", name: "Interest – Outdoor Sports",   status: "ACTIVE",  base_ctr: 0.9,  base_cpc: 1.10, base_cpm: 9.8,  base_freq: 3.2, base_conv_rate: 0.005 },
+  { id: "a5", campaign_id: "c2", name: "Demographics – 25-54 All",    status: "ACTIVE",  base_ctr: 0.7,  base_cpc: 1.35, base_cpm: 9.2,  base_freq: 3.8, base_conv_rate: 0.004 },
+  { id: "a6", campaign_id: "c3", name: "Website Visitors – 30d",      status: "ACTIVE",  base_ctr: 3.1,  base_cpc: 0.42, base_cpm: 13.0, base_freq: 2.6, base_conv_rate: 0.065 },
+  { id: "a7", campaign_id: "c3", name: "Lookalike – Email List 2%",   status: "ACTIVE",  base_ctr: 2.2,  base_cpc: 0.58, base_cpm: 12.4, base_freq: 1.9, base_conv_rate: 0.042 },
+  { id: "a8", campaign_id: "c4", name: "Cart Abandoners – 7d",        status: "PAUSED",  base_ctr: 4.8,  base_cpc: 0.28, base_cpm: 13.5, base_freq: 4.2, base_conv_rate: 0.12  },
+  { id: "a9", campaign_id: "c4", name: "Product Viewers – 30d",       status: "PAUSED",  base_ctr: 3.6,  base_cpc: 0.38, base_cpm: 13.1, base_freq: 3.5, base_conv_rate: 0.08  },
+  { id: "a10",campaign_id: "c4", name: "Add-to-Cart – 14d",           status: "PAUSED",  base_ctr: 4.2,  base_cpc: 0.31, base_cpm: 13.3, base_freq: 3.9, base_conv_rate: 0.10  },
+];
+
+const BUDGET_ALLOC = {
+  c1: [0.35, 0.25, 0.20],
+  c2: [0.55, 0.45],
+  c3: [0.55, 0.45],
+  c4: [0.40, 0.35, 0.25],
+};
+
+function rand(min, max, dp = 2) {
+  return parseFloat((Math.random() * (max - min) + min).toFixed(dp));
+}
+
+function noise(base, pct) {
+  return base * (1 + rand(-pct, pct));
+}
+
+// Build 30-day daily records per ad set
+const START_DATE = new Date("2025-04-13");
+const DAYS = 30;
+
+function buildDailyRows() {
+  const rows = [];
+  AD_SETS.forEach((as, asi) => {
+    const campaign = CAMPAIGNS.find(c => c.id === as.campaign_id);
+    const adsetIdx = AD_SETS.filter(x => x.campaign_id === as.campaign_id).indexOf(as);
+    const budgetShare = (BUDGET_ALLOC[as.campaign_id] || [0.5])[adsetIdx] || 0.25;
+    const dailyBudget = (campaign.budget * budgetShare) / DAYS;
+
+    for (let d = 0; d < DAYS; d++) {
+      const date = new Date(START_DATE);
+      date.setDate(date.getDate() + d);
+      const ds = date.toISOString().split("T")[0];
+
+      // Weekend boost
+      const dow = date.getDay();
+      const weekendMult = (dow === 0 || dow === 6) ? 1.18 : 1.0;
+      // Gradual ramp-up first week
+      const rampMult = d < 7 ? 0.6 + d * 0.06 : 1.0;
+
+      const spend = parseFloat((noise(dailyBudget, 0.12) * weekendMult * rampMult).toFixed(2));
+      const cpm   = parseFloat(noise(as.base_cpm, 0.08).toFixed(2));
+      const impressions = Math.round((spend / cpm) * 1000);
+      const ctr   = parseFloat(noise(as.base_ctr, 0.10).toFixed(3));
+      const clicks = Math.round((ctr / 100) * impressions);
+      const link_clicks = Math.round(clicks * rand(0.72, 0.88));
+      const cpc   = clicks > 0 ? parseFloat((spend / clicks).toFixed(2)) : 0;
+      const frequency = parseFloat(noise(as.base_freq, 0.06).toFixed(2));
+      const reach = Math.round(impressions / frequency);
+      const conversions = Math.round(link_clicks * as.base_conv_rate * noise(1, 0.15));
+      const cpa = conversions > 0 ? parseFloat((spend / conversions).toFixed(2)) : 0;
+
+      rows.push({
+        date: ds,
+        campaign_id: campaign.id,
+        campaign_name: campaign.name,
+        campaign_objective: campaign.objective,
+        campaign_status: campaign.status,
+        adset_id: as.id,
+        adset_name: as.name,
+        adset_status: as.status,
+        spend,
+        impressions,
+        reach,
+        clicks,
+        link_clicks,
+        ctr,
+        cpc,
+        cpm,
+        frequency,
+        conversions,
+        cpa,
+      });
+    }
+  });
+  return rows;
+}
+
+const DAILY_ROWS = buildDailyRows();
+
+// ─── Aggregate helpers ───
+function sumBy(rows, field) {
+  return rows.reduce((s, r) => s + (r[field] || 0), 0);
+}
+function avgBy(rows, field) {
+  return rows.length ? rows.reduce((s, r) => s + (r[field] || 0), 0) / rows.length : 0;
+}
+function rollup(rows) {
+  const spend = parseFloat(sumBy(rows, "spend").toFixed(2));
+  const impressions = Math.round(sumBy(rows, "impressions"));
+  const clicks = Math.round(sumBy(rows, "clicks"));
+  const link_clicks = Math.round(sumBy(rows, "link_clicks"));
+  const conversions = Math.round(sumBy(rows, "conversions"));
+  const ctr = impressions > 0 ? parseFloat(((clicks / impressions) * 100).toFixed(3)) : 0;
+  const cpc = clicks > 0 ? parseFloat((spend / clicks).toFixed(2)) : 0;
+  const cpm = impressions > 0 ? parseFloat((spend / impressions * 1000).toFixed(2)) : 0;
+  const frequency = parseFloat(avgBy(rows, "frequency").toFixed(2));
+  const cpa = conversions > 0 ? parseFloat((spend / conversions).toFixed(2)) : 0;
+  return { spend, impressions, clicks, link_clicks, conversions, ctr, cpc, cpm, frequency, cpa };
+}
+
+// Totals
+const TOTALS = rollup(DAILY_ROWS);
+
+// Per campaign rollup
+const campaignRollups = CAMPAIGNS.map(c => {
+  const rows = DAILY_ROWS.filter(r => r.campaign_id === c.id);
+  return { ...c, ...rollup(rows) };
+});
+
+// Per adset rollup
+const adsetRollups = AD_SETS.map(as => {
+  const rows = DAILY_ROWS.filter(r => r.adset_id === as.id);
+  const campaign = CAMPAIGNS.find(c => c.id === as.campaign_id);
+  return { ...as, campaign_name: campaign.name, campaign_objective: campaign.objective, ...rollup(rows) };
+});
+
+// Daily aggregated (all)
+const DATES = [...new Set(DAILY_ROWS.map(r => r.date))].sort();
+const dailyAgg = DATES.map(date => {
+  const rows = DAILY_ROWS.filter(r => r.date === date);
+  return { date, ...rollup(rows) };
+});
+
+// Export JSON structure
+const DEMO_JSON = {
+  meta: {
+    generated: new Date().toISOString(),
+    date_range: { start: DATES[0], end: DATES[DATES.length-1], days: DAYS },
+    api_version: "v20.0",
+    note: "Demo data — replace with live Meta Marketing API calls",
+    live_endpoint: "https://graph.facebook.com/v20.0/act_{AD_ACCOUNT_ID}/insights"
+  },
+  summary: TOTALS,
+  campaigns: campaignRollups,
+  adsets: adsetRollups,
+  daily: dailyAgg,
+  raw_daily_by_adset: DAILY_ROWS,
+};
+
+// ─────────────────────────────────────────────
+// RENDER KPI CARDS
+// ─────────────────────────────────────────────
+const KPI_DEFS = [
+  { label: "Total Spend",      key: "spend",       fmt: v => "$"+fmt2(v),       color: "",       delta: "+12.4%", up: true },
+  { label: "Impressions",      key: "impressions",  fmt: v => fmtK(v),          color: "green",  delta: "+8.1%",  up: true },
+  { label: "Clicks (All)",     key: "clicks",       fmt: v => fmtK(v),          color: "teal",   delta: "+5.7%",  up: true },
+  { label: "Link Clicks",      key: "link_clicks",  fmt: v => fmtK(v),          color: "purple", delta: "+6.2%",  up: true },
+  { label: "Avg CTR",          key: "ctr",          fmt: v => v.toFixed(2)+"%", color: "orange", delta: "-0.3%",  up: false },
+  { label: "Avg CPC",          key: "cpc",          fmt: v => "$"+v.toFixed(2), color: "pink",   delta: "-4.1%",  up: true  },
+  { label: "Avg CPM",          key: "cpm",          fmt: v => "$"+v.toFixed(2), color: "",       delta: "+1.2%",  up: false },
+  { label: "Avg Frequency",    key: "frequency",    fmt: v => v.toFixed(2),     color: "yellow", delta: "+0.4",   up: false },
+  { label: "Conversions",      key: "conversions",  fmt: v => fmtK(v),          color: "green",  delta: "+18.3%", up: true  },
+  { label: "Avg CPA",          key: "cpa",          fmt: v => "$"+v.toFixed(2), color: "orange", delta: "-6.2%",  up: true  },
+];
+
+function fmt2(v) { return v.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function fmtK(v) { return v >= 1000000 ? (v/1000000).toFixed(2)+"M" : v >= 1000 ? (v/1000).toFixed(1)+"K" : v.toString(); }
+function fmtN(v) { return v.toLocaleString("en-US"); }
+
+function renderKPIs() {
+  const grid = document.getElementById("kpiGrid");
+  KPI_DEFS.forEach(k => {
+    const val = TOTALS[k.key];
+    grid.innerHTML += `
+      <div class="kpi-card ${k.color}">
+        <div class="kpi-label">${k.label}</div>
+        <div class="kpi-value">${k.fmt(val)}</div>
+        <div class="kpi-delta ${k.up ? 'up' : 'down'}">
+          ${k.up ? '▲' : '▼'} ${k.delta} vs prior period
+        </div>
+      </div>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// CHARTS
+// ─────────────────────────────────────────────
+const PALETTE = ["#1877f2","#42b72a","#f5a623","#e1306c","#00d4aa","#9b59b6","#f1c40f","#3498db","#e74c3c","#1abc9c"];
+
+function shortDate(ds) {
+  const d = new Date(ds+"T00:00:00");
+  return (d.getMonth()+1)+"/"+(d.getDate());
+}
+
+function buildTrendChart() {
+  const labels = dailyAgg.map(r => shortDate(r.date));
+  const spendData = dailyAgg.map(r => r.spend);
+  const impData = dailyAgg.map(r => r.impressions / 1000);
+
+  const legend = document.getElementById("trendLegend");
+  legend.innerHTML = `
+    <span class="legend-item"><span class="legend-dot" style="background:#1877f2"></span>Spend ($)</span>
+    <span class="legend-item"><span class="legend-dot" style="background:#42b72a"></span>Impressions (K)</span>`;
+
+  new Chart(document.getElementById("trendChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "Spend ($)", data: spendData, borderColor: "#1877f2",
+          backgroundColor: "rgba(24,119,242,0.08)", tension: 0.4, fill: true,
+          pointRadius: 2, yAxisID: "y",
+        },
+        {
+          label: "Impressions (K)", data: impData, borderColor: "#42b72a",
+          backgroundColor: "rgba(66,183,42,0.06)", tension: 0.4, fill: true,
+          pointRadius: 2, yAxisID: "y2",
+        },
+      ]
+    },
+    options: {
+      responsive: true,
+      interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#8892b0", maxTicksLimit: 10 }, grid: { color: "#1e2235" } },
+        y: { ticks: { color: "#8892b0", callback: v => "$"+v.toFixed(0) }, grid: { color: "#1e2235" }, position: "left" },
+        y2: { ticks: { color: "#42b72a", callback: v => v.toFixed(0)+"K" }, grid: { display: false }, position: "right" },
+      }
+    }
+  });
+}
+
+function buildSpendDonut() {
+  new Chart(document.getElementById("spendDonut"), {
+    type: "doughnut",
+    data: {
+      labels: campaignRollups.map(c => c.name),
+      datasets: [{ data: campaignRollups.map(c => c.spend), backgroundColor: PALETTE, borderWidth: 2, borderColor: "#1a1d27" }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { position: "bottom", labels: { color: "#8892b0", font: { size: 11 }, padding: 12 } },
+        tooltip: { callbacks: { label: ctx => " $"+fmt2(ctx.parsed)+" ("+((ctx.parsed/TOTALS.spend)*100).toFixed(1)+"%)" } }
+      }
+    }
+  });
+}
+
+function buildCTRBar() {
+  const sorted = [...adsetRollups].sort((a,b) => b.ctr - a.ctr);
+  new Chart(document.getElementById("ctrBar"), {
+    type: "bar",
+    data: {
+      labels: sorted.map(a => a.name.split("–")[0].trim()),
+      datasets: [{ label: "CTR %", data: sorted.map(a => a.ctr), backgroundColor: PALETTE }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#8892b0", callback: v => v+"%" }, grid: { color: "#1e2235" } },
+        y: { ticks: { color: "#8892b0", font: { size: 10 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function buildCpcCpmChart() {
+  const labels = dailyAgg.map(r => shortDate(r.date));
+  new Chart(document.getElementById("cpcCpmChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        { label: "CPC ($)", data: dailyAgg.map(r => r.cpc), borderColor: "#f5a623", tension: 0.4, pointRadius: 1 },
+        { label: "CPM ($)", data: dailyAgg.map(r => r.cpm), borderColor: "#e1306c", tension: 0.4, pointRadius: 1 },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: "#8892b0", font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: "#8892b0", maxTicksLimit: 8 }, grid: { color: "#1e2235" } },
+        y: { ticks: { color: "#8892b0", callback: v => "$"+v.toFixed(2) }, grid: { color: "#1e2235" } }
+      }
+    }
+  });
+}
+
+function buildConvChart() {
+  new Chart(document.getElementById("convChart"), {
+    type: "bar",
+    data: {
+      labels: campaignRollups.map(c => c.name.split(" ").slice(0,2).join(" ")),
+      datasets: [
+        { label: "Conversions", data: campaignRollups.map(c => c.conversions), backgroundColor: PALETTE.slice(0,4) },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#8892b0", font: { size: 10 } }, grid: { display: false } },
+        y: { ticks: { color: "#8892b0" }, grid: { color: "#1e2235" } }
+      }
+    }
+  });
+}
+
+function buildFreqChart() {
+  const labels = dailyAgg.map(r => shortDate(r.date));
+  new Chart(document.getElementById("freqChart"), {
+    type: "line",
+    data: {
+      labels,
+      datasets: [{ label: "Avg Frequency", data: dailyAgg.map(r => r.frequency), borderColor: "#9b59b6", backgroundColor: "rgba(155,89,182,0.08)", fill: true, tension: 0.4, pointRadius: 1 }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: "#8892b0", font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: "#8892b0", maxTicksLimit: 10 }, grid: { color: "#1e2235" } },
+        y: { ticks: { color: "#8892b0" }, grid: { color: "#1e2235" }, min: 0 }
+      }
+    }
+  });
+}
+
+function buildClicksChart() {
+  const labels = dailyAgg.map(r => shortDate(r.date));
+  new Chart(document.getElementById("clicksChart"), {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        { label: "All Clicks", data: dailyAgg.map(r => r.clicks), backgroundColor: "rgba(24,119,242,0.5)", stack: "a" },
+        { label: "Link Clicks", data: dailyAgg.map(r => r.link_clicks), backgroundColor: "rgba(0,212,170,0.7)", stack: "b" },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: "#8892b0", font: { size: 11 } } } },
+      scales: {
+        x: { ticks: { color: "#8892b0", maxTicksLimit: 10 }, grid: { display: false } },
+        y: { ticks: { color: "#8892b0" }, grid: { color: "#1e2235" } }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// TABLES
+// ─────────────────────────────────────────────
+function statusBadge(s) {
+  const cls = s === "ACTIVE" ? "status-active" : s === "PAUSED" ? "status-paused" : "status-ended";
+  const dot = s === "ACTIVE" ? "●" : "○";
+  return `<span class="status-badge ${cls}">${dot} ${s}</span>`;
+}
+
+function renderCampaignTable() {
+  const tbody = document.getElementById("campaignTbody");
+  campaignRollups.forEach(c => {
+    tbody.innerHTML += `<tr>
+      <td class="campaign-name">${c.name}</td>
+      <td style="color:var(--text-muted);font-size:11px">${c.objective}</td>
+      <td>${statusBadge(c.status)}</td>
+      <td>$${fmt2(c.spend)}</td>
+      <td>${fmtN(c.impressions)}</td>
+      <td>${fmtN(c.clicks)}</td>
+      <td>${fmtN(c.link_clicks)}</td>
+      <td>${c.ctr.toFixed(3)}%</td>
+      <td>$${c.cpc.toFixed(2)}</td>
+      <td>$${c.cpm.toFixed(2)}</td>
+      <td>${c.frequency.toFixed(2)}</td>
+      <td>${fmtN(c.conversions)}</td>
+      <td>${c.cpa > 0 ? "$"+c.cpa.toFixed(2) : "—"}</td>
+    </tr>`;
+  });
+
+  // Totals row
+  const t = TOTALS;
+  tbody.innerHTML += `<tr style="background:var(--surface2);font-weight:700;border-top:2px solid var(--border)">
+    <td colspan="3" style="color:var(--text-muted)">TOTAL / AVG</td>
+    <td>$${fmt2(t.spend)}</td>
+    <td>${fmtN(t.impressions)}</td>
+    <td>${fmtN(t.clicks)}</td>
+    <td>${fmtN(t.link_clicks)}</td>
+    <td>${t.ctr.toFixed(3)}%</td>
+    <td>$${t.cpc.toFixed(2)}</td>
+    <td>$${t.cpm.toFixed(2)}</td>
+    <td>${t.frequency.toFixed(2)}</td>
+    <td>${fmtN(t.conversions)}</td>
+    <td>$${t.cpa.toFixed(2)}</td>
+  </tr>`;
+}
+
+function renderAdsetTable() {
+  const filter = document.getElementById("campaignFilter").value;
+  const tbody = document.getElementById("adsetTbody");
+  tbody.innerHTML = "";
+
+  const maxSpend = Math.max(...adsetRollups.map(a => a.spend));
+
+  adsetRollups
+    .filter(a => filter === "all" || a.campaign_id === filter)
+    .forEach(a => {
+      const barPct = Math.round((a.spend / maxSpend) * 100);
+      tbody.innerHTML += `<tr>
+        <td><span style="font-size:11px;color:var(--text-muted)">${a.campaign_name}</span></td>
+        <td class="campaign-name" style="font-size:12px">${a.name}</td>
+        <td>${statusBadge(a.adset_status)}</td>
+        <td>$${fmt2(a.spend)}</td>
+        <td>${fmtN(a.impressions)}</td>
+        <td>${fmtN(a.clicks)}</td>
+        <td>${fmtN(a.link_clicks)}</td>
+        <td>${a.ctr.toFixed(3)}%</td>
+        <td>$${a.cpc.toFixed(2)}</td>
+        <td>$${a.cpm.toFixed(2)}</td>
+        <td>${a.frequency.toFixed(2)}</td>
+        <td>${fmtN(a.conversions)}</td>
+        <td>${a.cpa > 0 ? "$"+a.cpa.toFixed(2) : "—"}</td>
+        <td>
+          <div class="bar-cell">
+            <div class="mini-bar"><div class="mini-bar-fill" style="width:${barPct}%"></div></div>
+            <span style="font-size:11px;color:var(--text-muted);min-width:35px">${((a.spend/TOTALS.spend)*100).toFixed(1)}%</span>
+          </div>
+        </td>
+      </tr>`;
+    });
+}
+
+function buildCampaignFilter() {
+  const sel = document.getElementById("campaignFilter");
+  CAMPAIGNS.forEach(c => {
+    sel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+  });
+}
+
+// ─────────────────────────────────────────────
+// RAW JSON TAB
+// ─────────────────────────────────────────────
+function renderRawJson() {
+  document.getElementById("rawJson").textContent = JSON.stringify(DEMO_JSON, null, 2);
+}
+
+// ─────────────────────────────────────────────
+// TAB SWITCHING
+// ─────────────────────────────────────────────
+function switchTab(name) {
+  ["overview","campaigns","adsets","raw"].forEach(t => {
+    document.getElementById("tab-"+t).style.display = t === name ? "" : "none";
+  });
+  document.querySelectorAll(".tab-btn").forEach((btn, i) => {
+    const tabs = ["overview","campaigns","adsets","raw"];
+    btn.classList.toggle("active", tabs[i] === name);
+  });
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+Chart.defaults.color = "#8892b0";
+Chart.defaults.borderColor = "#1e2235";
+
+renderKPIs();
+buildTrendChart();
+buildSpendDonut();
+buildCTRBar();
+buildCpcCpmChart();
+buildConvChart();
+buildFreqChart();
+buildClicksChart();
+renderCampaignTable();
+buildCampaignFilter();
+renderAdsetTable();
+renderRawJson();
+</script>
+</body>
+</html>
